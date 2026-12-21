@@ -1,0 +1,976 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Simulador de Pagamento & Ponto</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --card-2: #0b1220;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --green: #22c55e;
+      --red: #ef4444;
+      --yellow: #eab308;
+      --border: #334155;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); padding: 20px; line-height: 1.45; }
+    .container { max-width: 1200px; margin: 0 auto; }
+    header {
+      display: flex; flex-wrap: wrap; justify-content: space-between;
+      align-items: center; gap: 12px; margin-bottom: 18px;
+    }
+    header h1 { margin: 0; font-size: 1.5rem; }
+    header p { margin: 4px 0 0; color: var(--muted); font-size: 0.9rem; }
+    .import-box {
+      background: var(--card); border: 1px dashed var(--accent);
+      border-radius: 12px; padding: 16px; margin-bottom: 16px;
+    }
+    .import-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 12px; margin-top: 10px;
+    }
+    .upload-btn {
+      display: flex; align-items: center; justify-content: center; gap: 8px;
+      background: var(--card-2); border: 1px solid var(--border); color: var(--text);
+      padding: 12px 14px; border-radius: 10px; cursor: pointer; font-weight: 600;
+      transition: 0.15s; text-align: center;
+    }
+    .upload-btn:hover { border-color: var(--accent); color: var(--accent); }
+    .upload-btn input { display: none; }
+    #statusImport { margin-top: 10px; font-size: 0.86rem; color: var(--muted); }
+    .share-bar {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 12px; padding: 14px 16px; margin-bottom: 16px;
+    }
+    .share-top { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .share-top strong { font-size: 0.92rem; margin-right: 4px; }
+    .share-link-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; }
+    .share-link-row input { flex: 1; min-width: 240px; }
+    .share-note { font-size: 0.78rem; color: var(--muted); margin-top: 6px; display: block; }
+    .btn-share {
+      border: none; padding: 8px 12px; border-radius: 8px;
+      font-weight: 600; font-size: 0.84rem; cursor: pointer; color: #fff;
+    }
+    .btn-wa { background: #16a34a; }
+    .btn-tg { background: #0284c7; }
+    .btn-mail { background: #475569; }
+    .btn-copy { background: #7c3aed; }
+    .btn-native { background: #0ea5e9; color: #0f172a; }
+    .tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
+    .tab-btn {
+      background: var(--card); color: var(--text); border: 1px solid var(--border);
+      padding: 10px 16px; border-radius: 8px; cursor: pointer; font-weight: 600;
+    }
+    .tab-btn.active { background: var(--accent); color: #0f172a; border-color: var(--accent); }
+    .card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 12px; padding: 18px; margin-bottom: 16px;
+    }
+    .summary-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 12px; margin-bottom: 16px;
+    }
+    .kpi {
+      background: var(--card-2); border: 1px solid var(--border);
+      border-radius: 10px; padding: 14px;
+    }
+    .kpi span { display: block; color: var(--muted); font-size: 0.85rem; }
+    .kpi strong { font-size: 1.35rem; margin-top: 4px; display: block; }
+    .kpi.green strong { color: var(--green); }
+    .kpi.red strong { color: var(--red); }
+    .kpi.blue strong { color: var(--accent); }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(235px, 1fr)); gap: 12px; }
+    .codes-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(215px, 1fr)); gap: 10px; margin-top: 10px; }
+    .code-box { background: var(--card-2); border: 1px solid var(--border); border-radius: 8px; padding: 10px; }
+    .code-box small { color: var(--muted); display: block; font-size: 0.76rem; }
+    .code-box strong { color: var(--accent); font-size: 1.02rem; }
+    label { display: block; font-size: 0.84rem; color: var(--muted); margin-bottom: 4px; }
+    input, select {
+      width: 100%; padding: 8px 10px; border-radius: 8px;
+      border: 1px solid var(--border); background: var(--card-2);
+      color: var(--text); font-size: 0.94rem;
+    }
+    .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+    .btn {
+      background: var(--accent); color: #0f172a; border: none;
+      padding: 9px 14px; border-radius: 8px; font-weight: 600; cursor: pointer;
+    }
+    .btn-secondary { background: transparent; color: var(--text); border: 1px solid var(--border); }
+    .btn-danger { background: var(--red); color: #fff; padding: 5px 10px; font-size: 0.8rem; }
+    table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 0.89rem; }
+    th, td { padding: 8px; border-bottom: 1px solid var(--border); text-align: left; }
+    th { color: var(--muted); font-weight: 600; }
+    .badge { padding: 3px 8px; border-radius: 999px; font-size: 0.75rem; font-weight: 600; display: inline-block; }
+    .badge-work { background: #0ea5e933; color: #38bdf8; }
+    .badge-dsr { background: #64748b33; color: #cbd5e1; }
+    .badge-atestado { background: #eab30833; color: #facc15; }
+    .badge-feriado { background: #22c55e33; color: #4ade80; }
+    .badge-folga { background: #a855f733; color: #c084fc; }
+    .hidden { display: none; }
+    .note { font-size: 0.82rem; color: var(--muted); margin-top: 8px; }
+    .steps li { margin-bottom: 10px; }
+    @media print {
+      body { background: #fff; color: #000; }
+      .tabs, .no-print, .import-box, .share-bar { display: none !important; }
+      .card, .kpi, .code-box { border-color: #ccc; background: #fff; color: #000; }
+      input, select { border: none; color: #000; background: transparent; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>Simulador de Pagamento &amp; Ponto</h1>
+        <p>100% fiel às rubricas e códigos do ponto — compartilha somente o link do App, sem enviar valores.</p>
+      </div>
+      <div class="row no-print">
+        <button class="btn btn-secondary" onclick="exportCSV()">Exportar CSV</button>
+        <button class="btn btn-secondary" onclick="window.print()">Imprimir / PDF</button>
+        <button class="btn btn-secondary" onclick="resetData()">Limpar Tudo</button>
+      </div>
+    </header>
+
+    <!-- IMPORTAÇÃO -->
+    <div class="import-box no-print">
+      <strong>Importar PDFs (leitura 100% local e privada no navegador)</strong>
+      <div class="import-grid">
+        <label class="upload-btn">
+          <span>📄 Carregar Folha de Pagamento (Aviso de Crédito PDF)</span>
+          <input type="file" id="inputFolha" accept="application/pdf,.pdf" onchange="handleFolhaPDF(event)" />
+        </label>
+        <label class="upload-btn">
+          <span>🕒 Carregar Espelho de Ponto (Registro de Frequência PDF)</span>
+          <input type="file" id="inputPonto" accept="application/pdf,.pdf" onchange="handlePontoPDF(event)" />
+        </label>
+      </div>
+      <div id="statusImport">Nenhum PDF carregado ainda. Veja a aba <strong>4. Modo de Uso</strong> para o passo a passo.</div>
+    </div>
+
+    <!-- COMPARTILHAMENTO DO LINK DO APP (SEM VALORES) -->
+    <div class="share-bar no-print">
+      <div class="share-top">
+        <strong>Compartilhar link do App:</strong>
+        <button class="btn-share btn-wa" onclick="shareWhatsApp()">WhatsApp</button>
+        <button class="btn-share btn-tg" onclick="shareTelegram()">Telegram</button>
+        <button class="btn-share btn-mail" onclick="shareEmail()">E-mail</button>
+        <button class="btn-share btn-copy" onclick="copyAppLink()">Copiar Link</button>
+        <button class="btn-share btn-native" onclick="shareNative()">Mais Opções</button>
+      </div>
+      <div class="share-link-row">
+        <label for="cfgAppLink" style="margin:0; white-space:nowrap;">Link do App:</label>
+        <input type="url" id="cfgAppLink" placeholder="Cole aqui o link publicado (ex.: https://seu-app.netlify.app)" oninput="saveAppLink()" />
+      </div>
+      <span class="share-note">🔒 Nenhum valor financeiro ou dado pessoal é enviado. Ao compartilhar, os dados carregados na tela são apagados automaticamente.</span>
+    </div>
+
+    <!-- KPIs -->
+    <div class="summary-grid">
+      <div class="kpi blue">
+        <span>Total Bruto (Proventos)</span>
+        <strong id="kpiBruto">R$ 0,00</strong>
+      </div>
+      <div class="kpi red">
+        <span>Total Descontos</span>
+        <strong id="kpiDescontos">R$ 0,00</strong>
+      </div>
+      <div class="kpi green">
+        <span>Líquido Estimado</span>
+        <strong id="kpiLiquido">R$ 0,00</strong>
+      </div>
+      <div class="kpi">
+        <span>FGTS Estimado (8%)</span>
+        <strong id="kpiFgts">R$ 0,00</strong>
+      </div>
+    </div>
+
+    <div class="tabs no-print">
+      <button class="tab-btn active" onclick="openTab('tabResumo', this)">1. Demonstrativo (16 Rubricas)</button>
+      <button class="tab-btn" onclick="openTab('tabConfig', this)">2. Valores &amp; Alíquotas</button>
+      <button class="tab-btn" onclick="openTab('tabPonto', this)">3. Espelho de Ponto</button>
+      <button class="tab-btn" onclick="openTab('tabUso', this)">4. Modo de Uso</button>
+    </div>
+
+    <!-- ABA 1: DEMONSTRATIVO -->
+    <section id="tabResumo" class="tab-content">
+      <div class="card">
+        <div class="row" style="justify-content: space-between; margin-bottom: 10px;">
+          <h3 style="margin: 0;">Demonstrativo Completo — Código a Código</h3>
+          <div class="row">
+            <label style="display:flex; align-items:center; gap:6px; margin:0; color:var(--text); cursor:pointer;">
+              <input type="checkbox" id="chkAdiantamento" style="width:auto;" onchange="saveAndRender()" checked />
+              Descontar Adiantamento (50350)
+            </label>
+            <label style="display:flex; align-items:center; gap:6px; margin:0; color:var(--text); cursor:pointer;">
+              <input type="checkbox" id="chkIncluir111" style="width:auto;" onchange="saveAndRender()" />
+              Somar Cód. 111 (DSR Comp.)
+            </label>
+          </div>
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th>Legenda</th>
+              <th>Código</th>
+              <th>Unidade / Ref.</th>
+              <th>Proventos (R$)</th>
+              <th>Descontos (R$)</th>
+            </tr>
+          </thead>
+          <tbody id="tabelaResumo"></tbody>
+        </table>
+        <p class="note">* Fórmulas cruzadas aplicadas: <strong>10097</strong> = 20% × (10092 + 10091) | <strong>10642</strong> = 30% × 10091 | <strong>10645</strong> = 20% × 10642. Códigos 030, 078, 106 e 118 não descontam o salário-base.</p>
+      </div>
+
+      <div class="card">
+        <h3 style="margin-top:0;">Resumo por Código do Espelho de Ponto</h3>
+        <div class="codes-grid" id="gridCodigos"></div>
+      </div>
+    </section>
+
+    <!-- ABA 2: CONFIGURAÇÃO -->
+    <section id="tabConfig" class="tab-content hidden">
+      <div class="card">
+        <h3 style="margin-top:0;">Identificação (Opcional — ignorada na leitura do PDF)</h3>
+        <div class="grid-2">
+          <div>
+            <label>Mês / Referência</label>
+            <input type="text" id="cfgMes" placeholder="Ex.: DEZ/2026" oninput="saveAndRender()" />
+          </div>
+          <div>
+            <label>Cargo / Função (opcional)</label>
+            <input type="text" id="cfgCargo" placeholder="Ex.: Cargo / Função" oninput="saveAndRender()" />
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3 style="margin-top:0;">Proventos &amp; Bases de Cálculo</h3>
+        <div class="grid-2">
+          <div>
+            <label>[10001] Salário-Base (R$)</label>
+            <input type="number" step="0.01" id="cfgSalario" oninput="saveAndRender()" />
+          </div>
+          <div>
+            <label>[10025] Periculosidade (%)</label>
+            <input type="number" step="0.01" id="cfgPeric" oninput="saveAndRender()" />
+          </div>
+          <div>
+            <label>[10040] Anuênio (%)</label>
+            <input type="number" step="0.01" id="cfgAnuenio" oninput="saveAndRender()" />
+          </div>
+          <div>
+            <label>[10092] Valor/h Adic. Noturno 50% (R$/h)</label>
+            <input type="number" step="0.0001" id="cfgValorNoturno" oninput="saveAndRender()" />
+          </div>
+          <div>
+            <label>[10091] Horas Extras Noturn. 100% (qtd h)</label>
+            <input type="number" step="0.01" id="cfgQtdHeNot" oninput="saveAndRender()" />
+          </div>
+          <div>
+            <label>[10091] Valor/h Extra Noturn. 100% (R$/h)</label>
+            <input type="number" step="0.0001" id="cfgValorHeNot" oninput="saveAndRender()" />
+          </div>
+          <div>
+            <label>[10648] Valor/h Escala / Feriado (R$/h)</label>
+            <input type="number" step="0.0001" id="cfgValorFeriado" oninput="saveAndRender()" />
+          </div>
+          <div>
+            <label>[10097 / 10645] % DSR sobre Variáveis</label>
+            <input type="number" step="0.01" id="cfgDsrPct" oninput="saveAndRender()" />
+          </div>
+          <div>
+            <label>[17040] Anuênio Dif. Concessão no Mês (R$)</label>
+            <input type="number" step="0.01" id="cfgAnuDif" oninput="saveAndRender()" />
+          </div>
+          <div>
+            <label>[30648] Escala / Feriado - Jud. (R$)</label>
+            <input type="number" step="0.01" id="cfgFerJud" oninput="saveAndRender()" />
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3 style="margin-top:0;">Descontos &amp; Impostos</h3>
+        <div class="grid-2">
+          <div>
+            <label>[50300] Seguridade Social / INSS (R$)</label>
+            <input type="number" step="0.01" id="cfgInss" oninput="saveAndRender()" />
+          </div>
+          <div>
+            <label>[50320] Imposto de Renda / Normal (R$)</label>
+            <input type="number" step="0.01" id="cfgIrrf" oninput="saveAndRender()" />
+          </div>
+          <div>
+            <label>[50350] Adiant. Salarial / Desconto (R$)</label>
+            <input type="number" step="0.01" id="cfgAdiantamento" oninput="saveAndRender()" />
+          </div>
+          <div>
+            <label>[50565] Intermédica Smart Apartamento (R$)</label>
+            <input type="number" step="0.01" id="cfgSaude" oninput="saveAndRender()" />
+          </div>
+          <div>
+            <label>[50707] Dentalpar (R$)</label>
+            <input type="number" step="0.01" id="cfgOdonto" oninput="saveAndRender()" />
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ABA 3: PONTO DIÁRIO -->
+    <section id="tabPonto" class="tab-content hidden">
+      <div class="card no-print">
+        <h3 style="margin-top:0;">Adicionar Ocorrência Manualmente</h3>
+        <div class="grid-2">
+          <div>
+            <label>Data</label>
+            <input type="date" id="pData" />
+          </div>
+          <div>
+            <label>Código / Descrição</label>
+            <select id="pCodigo">
+              <option value="909">ADICIONAL NOTURNO (909)</option>
+              <option value="943">ADICIONAL NOTURNO (943)</option>
+              <option value="103">HORAS SUPLEMENTARES (FERIADO) - AUTORIZADAS (103)</option>
+              <option value="111">HORAS SUPLEMENTARES (DSR) - COMPENSAÇÃO (111)</option>
+              <option value="078">FALTA - TROCA DE FOLGA COMPENSADA (078)</option>
+              <option value="106">TROCA DE FOLGA DIURNA - COMPENSAÇÃO (106)</option>
+              <option value="118">TROCA DE FOLGA NOTURNA - COMPENSAÇÃO (118)</option>
+              <option value="030">ATESTADO MÉDICO ATÉ 15 DIAS (030)</option>
+              <option value="DSR">DSR (Descanso Semanal Remunerado)</option>
+            </select>
+          </div>
+          <div>
+            <label>Horas (HH:MM, ex: 07:15)</label>
+            <input type="text" id="pHora" placeholder="00:00" />
+          </div>
+        </div>
+        <div class="row" style="margin-top:12px;">
+          <button class="btn" onclick="addOcorrenciaManual()">Adicionar Ocorrência</button>
+          <select id="filtroPonto" style="width:auto;" onchange="renderPonto()">
+            <option value="Todos">Mostrar: Todos</option>
+            <option value="909">Cód. 909 - Ad. Noturno</option>
+            <option value="943">Cód. 943 - Ad. Noturno</option>
+            <option value="103">Cód. 103 - H. Supl. Feriado</option>
+            <option value="111">Cód. 111 - H. Supl. DSR Comp.</option>
+            <option value="078">Cód. 078 - Falta Troca Folga</option>
+            <option value="106">Cód. 106 - Troca Folga Diurna</option>
+            <option value="118">Cód. 118 - Troca Folga Noturna</option>
+            <option value="030">Cód. 030 - Atestado Médico</option>
+            <option value="DSR">DSR</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="row" style="justify-content: space-between;">
+          <h3 style="margin:0;">Registros Diários</h3>
+          <span id="resumoHorasPonto" class="note" style="margin:0;"></span>
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th>Data</th>
+              <th>Cód.</th>
+              <th>Descrição</th>
+              <th>Tempo (HH:MM)</th>
+              <th>Decimal (h)</th>
+              <th class="no-print">Ação</th>
+            </tr>
+          </thead>
+          <tbody id="tabelaPonto"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ABA 4: MODO DE USO -->
+    <section id="tabUso" class="tab-content hidden">
+      <div class="card">
+        <h2 style="margin-top:0;">Modo de Uso — Passo a Passo</h2>
+        <ol class="steps">
+          <li><strong>Abra o app:</strong> dê um duplo clique em <code>simulador_pagamento.html</code> no navegador (ou acesse o link publicado). Precisa de internet apenas para carregar o leitor de PDF — nenhum arquivo seu é enviado a servidores externos.</li>
+          <li><strong>Suba a Folha (Aviso de Crédito PDF):</strong> clique em <em>“📄 Carregar Folha de Pagamento”</em>. As 16 rubricas (<code>10001</code> a <code>50707</code>) serão preenchidas automaticamente e os seus dados pessoais serão ignorados.</li>
+          <li><strong>Suba o Espelho de Ponto (PDF):</strong> clique em <em>“🕒 Carregar Espelho de Ponto”</em>. Todos os códigos (<strong>909, 943, 103, 111, 078, 106, 118, 030 e DSR</strong>) são somados e cruzados com a folha.</li>
+          <li><strong>Confira o Demonstrativo (Aba 1):</strong> marque ou desmarque o desconto de <em>Adiantamento (50350)</em> e se deseja somar o código <em>111 (DSR - Compensação)</em>.</li>
+          <li><strong>Compartilhe o App com colegas:</strong> use a barra <em>“Compartilhar link do App”</em> no topo. Ela envia <strong>apenas o link para abrir/usar o App</strong> (nunca seus valores). Se o arquivo estiver só no seu PC, cole o link publicado (ex.: Netlify ou GitHub Pages) no campo <em>Link do App</em>. Após compartilhar, todos os dados da tela são apagados automaticamente.</li>
+        </ol>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'simulador_pagamento_fiel_v8';
+    const APP_LINK_KEY = 'simulador_pagamento_app_link_v1';
+
+    let workerReady = false;
+    async function ensurePdfWorker() {
+      if (workerReady || !window.pdfjsLib) return;
+      const workerUrl = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+      try {
+        // Baixa o worker e cria um endereço local (Blob) — evita bloqueio de segurança em file://
+        const resp = await fetch(workerUrl);
+        if (!resp.ok) throw new Error('Falha ao baixar o worker do PDF.js');
+        const workerCode = await resp.text();
+        const blob = new Blob([workerCode], { type: 'text/javascript' });
+        pdfjsLib.GlobalWorkerOptions.workerSrc = URL.createObjectURL(blob);
+      } catch {
+        pdfjsLib.GlobalWorkerOptions.workerSrc = workerUrl;
+      }
+      workerReady = true;
+    }
+
+    const CODE_CATALOG = [
+      { code: '909', label: 'ADICIONAL NOTURNO (909)', badge: 'badge-work', regex: /ADICIONAL NOTURNO\s*\(909\)/i },
+      { code: '943', label: 'ADICIONAL NOTURNO (943)', badge: 'badge-work', regex: /ADICIONAL NOTURNO\s*\(943\)/i },
+      { code: '103', label: 'HORAS SUPLEMENTARES (FERIADO) - AUTORIZADAS (103)', badge: 'badge-feriado', regex: /HORAS SUPLEMENTARES.*?\(103\)/i },
+      { code: '111', label: 'HORAS SUPLEMENTARES (DSR) - COMPENSAÇÃO (111)', badge: 'badge-feriado', regex: /HORAS SUPLEMENTARES.*?\(111\)/i },
+      { code: '078', label: 'FALTA - TROCA DE FOLGA COMPENSADA (078)', badge: 'badge-folga', regex: /TROCA DE FOLGA COMPENSADA\s*\(078\)/i },
+      { code: '106', label: 'TROCA DE FOLGA DIURNA - COMPENSAÇÃO (106)', badge: 'badge-folga', regex: /TROCA DE FOLGA DIURNA.*?\(106\)/i },
+      { code: '118', label: 'TROCA DE FOLGA NOTURNA - COMPENSAÇÃO (118)', badge: 'badge-folga', regex: /TROCA DE FOLGA NOTURNA.*?\(118\)/i },
+      { code: '030', label: 'ATESTADO MÉDICO ATÉ 15 DIAS (030)', badge: 'badge-atestado', regex: /ATESTADO M[ÉE]DICO.*?\(030\)/i },
+      { code: 'DSR', label: 'DSR (Descanso Semanal Remunerado)', badge: 'badge-dsr', regex: /\bDSR\b/i }
+    ];
+
+    const DEFAULT_STATE = {
+      mes: 'MÊS/ANO',
+      cargo: '',
+      salario: 0,
+      peric: 30,
+      anuenio: 0,
+      valorNoturno: 0,
+      qtdHeNot: 0,
+      valorHeNot: 0,
+      valorFeriado: 0,
+      dsrPct: 20,
+      anuDif: 0,
+      ferJud: 0,
+      inss: 0,
+      irrf: 0,
+      adiantamento: 0,
+      saude: 0,
+      odonto: 0,
+      descontarAdiantamento: true,
+      incluir111: false,
+      ocorrencias: []
+    };
+
+    let state = loadState();
+
+    function loadState() {
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        return saved ? { ...DEFAULT_STATE, ...JSON.parse(saved) } : { ...DEFAULT_STATE };
+      } catch {
+        return { ...DEFAULT_STATE };
+      }
+    }
+
+    function initAppLink() {
+      const input = document.getElementById('cfgAppLink');
+      const saved = localStorage.getItem(APP_LINK_KEY);
+      if (saved) {
+        input.value = saved;
+      } else if (window.location.protocol === 'http:' || window.location.protocol === 'https:') {
+        input.value = window.location.href;
+      }
+    }
+
+    function saveAppLink() {
+      localStorage.setItem(APP_LINK_KEY, document.getElementById('cfgAppLink').value.trim());
+    }
+
+    function getAppLink() {
+      const custom = document.getElementById('cfgAppLink').value.trim();
+      if (custom) return custom;
+      if (window.location.protocol === 'http:' || window.location.protocol === 'https:') {
+        return window.location.href;
+      }
+      return '';
+    }
+
+    function fmt(v) {
+      return Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+    }
+
+    function parseBR(str) {
+      if (!str) return 0;
+      return parseFloat(String(str).replace(/[^\d,.-]/g, '').replace(/\./g, '').replace(',', '.')) || 0;
+    }
+
+    function hhmmToMin(hhmm) {
+      if (!hhmm || !hhmm.includes(':')) return 0;
+      const [h, m] = hhmm.split(':').map(Number);
+      return (h || 0) * 60 + (m || 0);
+    }
+
+    function minToHHMM(min) {
+      const h = Math.floor(min / 60);
+      const m = Math.round(min % 60);
+      return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+    }
+
+    function setStatus(msg, isError = false) {
+      const el = document.getElementById('statusImport');
+      el.style.color = isError ? 'var(--red)' : 'var(--green)';
+      el.innerHTML = msg;
+    }
+
+    async function extractPdfLinesOrdered(file) {
+      if (!window.pdfjsLib) {
+        throw new Error('Biblioteca PDF.js não carregou. Verifique sua internet e recarregue com F5.');
+      }
+      await ensurePdfWorker();
+      const buffer = await file.arrayBuffer();
+      const pdf = await pdfjsLib.getDocument({
+        data: new Uint8Array(buffer),
+        isEvalSupported: false
+      }).promise;
+      const allLines = [];
+
+      for (let i = 1; i <= pdf.numPages; i++) {
+        const page = await pdf.getPage(i);
+        const content = await page.getTextContent();
+        const rows = [];
+
+        for (const item of content.items) {
+          const str = item.str.trim();
+          if (!str) continue;
+          const y = item.transform[5];
+          const x = item.transform[4];
+          let row = rows.find(r => Math.abs(r.y - y) < 3.5);
+          if (!row) { row = { y, items: [] }; rows.push(row); }
+          row.items.push({ x, str });
+        }
+
+        rows.sort((a, b) => b.y - a.y);
+        for (const r of rows) {
+          r.items.sort((a, b) => a.x - b.x);
+          allLines.push(r.items.map(it => it.str).join(' '));
+        }
+      }
+      return allLines;
+    }
+
+    function findRubrica(text, codigo) {
+      const re = new RegExp(`\\b${codigo}\\s+([\\d.,]+)\\s+([\\d.,]+)`);
+      const m = text.match(re);
+      return m ? { unid: parseBR(m[1]), valor: parseBR(m[2]) } : null;
+    }
+
+    async function handleFolhaPDF(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      try {
+        setStatus('Lendo Aviso de Crédito...');
+        const text = (await extractPdfLinesOrdered(file)).join(' ').replace(/\s+/g, ' ');
+
+        const r10001 = findRubrica(text, '10001');
+        if (r10001) state.salario = r10001.valor;
+
+        const r10025 = findRubrica(text, '10025');
+        if (r10025 && r10025.unid > 0) state.peric = r10025.unid;
+
+        const r10040 = findRubrica(text, '10040');
+        if (r10040 && r10040.unid > 0) state.anuenio = r10040.unid;
+
+        const r10091 = findRubrica(text, '10091');
+        if (r10091 && r10091.unid > 0) {
+          state.qtdHeNot = r10091.unid;
+          state.valorHeNot = +(r10091.valor / r10091.unid).toFixed(4);
+        }
+
+        const r10092 = findRubrica(text, '10092');
+        if (r10092 && r10092.unid > 0) {
+          state.valorNoturno = +(r10092.valor / r10092.unid).toFixed(4);
+        }
+
+        const r10648 = findRubrica(text, '10648');
+        if (r10648 && r10648.unid > 0) {
+          state.valorFeriado = +(r10648.valor / r10648.unid).toFixed(4);
+        } else if (state.valorNoturno > 0) {
+          state.valorFeriado = +(state.valorNoturno * 2).toFixed(4);
+        }
+
+        const r10097 = findRubrica(text, '10097');
+        const baseVar = (r10092 ? r10092.valor : 0) + (r10091 ? r10091.valor : 0);
+        if (r10097 && baseVar > 0) {
+          state.dsrPct = +((r10097.valor / baseVar) * 100).toFixed(2);
+        }
+
+        const r17040 = findRubrica(text, '17040');
+        if (r17040) state.anuDif = r17040.valor;
+
+        const r30648 = findRubrica(text, '30648');
+        if (r30648) state.ferJud = r30648.valor;
+
+        const r50300 = findRubrica(text, '50300');
+        if (r50300) state.inss = r50300.valor;
+
+        const r50320 = findRubrica(text, '50320');
+        if (r50320) state.irrf = r50320.valor;
+
+        const r50350 = findRubrica(text, '50350');
+        if (r50350) state.adiantamento = r50350.valor;
+
+        const r50565 = findRubrica(text, '50565');
+        if (r50565) state.saude = r50565.valor;
+
+        const r50707 = findRubrica(text, '50707');
+        if (r50707) state.odonto = r50707.valor;
+
+        const mMes = text.match(/\b(JAN|FEV|MAR|ABR|MAI|JUN|JUL|AGO|SET|OUT|NOV|DEZ)\/\d{4}\b/i);
+        if (mMes) state.mes = mMes[0].toUpperCase();
+
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        populateInputs();
+        renderAll();
+        setStatus(`✅ Folha importada (${state.mes}): 16 rubricas carregadas. Dados pessoais ignorados.`);
+      } catch (err) {
+        setStatus('❌ Erro ao ler a folha PDF: ' + err.message, true);
+      } finally {
+        event.target.value = '';
+      }
+    }
+
+    async function handlePontoPDF(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      try {
+        setStatus('Lendo espelho de ponto linha por linha...');
+        const lines = await extractPdfLinesOrdered(file);
+        const flat = lines.join(' ');
+
+        const mPeriodo = flat.match(/(\d{2})\/(\d{2})\/(\d{4})\s+a\s+(\d{2})\/(\d{2})\/(\d{4})/);
+        const anoIni = mPeriodo ? parseInt(mPeriodo[3], 10) : new Date().getFullYear();
+        const mesIni = mPeriodo ? parseInt(mPeriodo[2], 10) : 1;
+        const mesFim = mPeriodo ? parseInt(mPeriodo[5], 10) : mesIni;
+        const anoFim = mPeriodo ? parseInt(mPeriodo[6], 10) : anoIni;
+
+        const dayHeaderRe = /^(0[1-9]|[12]\d|3[01])\s+(MON|TUE|WED|THU|FRI|SAT|SUN|SEG|TER|QUA|QUI|SEX|SAB|DOM)\b/i;
+        let currentDate = null;
+        const novas = [];
+        let uid = Date.now();
+
+        for (const line of lines) {
+          if (/^(CPTM|Registro de Frequência|Emitido por|Empregado:|CTPS:|Categoria:|Cargo:|Posto de Trabalho:|Horários:|Ocorrências|Dia\s+Semana|Mix -)/i.test(line)) {
+            continue;
+          }
+
+          const mDay = line.match(dayHeaderRe);
+          if (mDay) {
+            const dia = parseInt(mDay[1], 10);
+            const isFim = dia <= 15 && mesIni !== mesFim;
+            currentDate = `${isFim ? anoFim : anoIni}-${String(isFim ? mesFim : mesIni).padStart(2, '0')}-${String(dia).padStart(2, '0')}`;
+            if (/\bDSR\b/.test(line)) {
+              novas.push({ id: uid++, data: currentDate, code: 'DSR', desc: 'DSR (Descanso Semanal Remunerado)', hhmm: '00:00', min: 0 });
+            }
+          }
+
+          if (!currentDate) continue;
+
+          for (const item of CODE_CATALOG) {
+            if (item.code === 'DSR') continue;
+            if (item.regex.test(line)) {
+              const mHora = line.match(/(\d{2}:\d{2})\s+(?:ADICIONAL|HORAS|FALTA|TROCA|ATESTADO)/i);
+              const hhmm = mHora ? mHora[1] : '00:00';
+              novas.push({ id: uid++, data: currentDate, code: item.code, desc: item.label, hhmm, min: hhmmToMin(hhmm) });
+            }
+          }
+        }
+
+        if (novas.length === 0) throw new Error('Nenhuma ocorrência encontrada. Confira se o PDF é texto selecionável.');
+
+        state.ocorrencias = novas;
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        renderAll();
+        setStatus(`✅ Espelho importado: <strong>${novas.length} ocorrências</strong> capturadas (909, 943, 103, 111, 078, 106, 118, 030 e DSR).`);
+      } catch (err) {
+        setStatus('❌ Erro ao ler o ponto PDF: ' + err.message, true);
+      } finally {
+        event.target.value = '';
+      }
+    }
+
+    function openTab(id, btn) {
+      document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
+      document.querySelectorAll('.tab-btn').forEach(el => el.classList.remove('active'));
+      document.getElementById(id).classList.remove('hidden');
+      btn.classList.add('active');
+    }
+
+    function populateInputs() {
+      document.getElementById('cfgMes').value = state.mes;
+      document.getElementById('cfgCargo').value = state.cargo;
+      document.getElementById('cfgSalario').value = state.salario;
+      document.getElementById('cfgPeric').value = state.peric;
+      document.getElementById('cfgAnuenio').value = state.anuenio;
+      document.getElementById('cfgValorNoturno').value = state.valorNoturno;
+      document.getElementById('cfgQtdHeNot').value = state.qtdHeNot;
+      document.getElementById('cfgValorHeNot').value = state.valorHeNot;
+      document.getElementById('cfgValorFeriado').value = state.valorFeriado;
+      document.getElementById('cfgDsrPct').value = state.dsrPct;
+      document.getElementById('cfgAnuDif').value = state.anuDif;
+      document.getElementById('cfgFerJud').value = state.ferJud;
+      document.getElementById('cfgInss').value = state.inss;
+      document.getElementById('cfgIrrf').value = state.irrf;
+      document.getElementById('cfgAdiantamento').value = state.adiantamento;
+      document.getElementById('cfgSaude').value = state.saude;
+      document.getElementById('cfgOdonto').value = state.odonto;
+      document.getElementById('chkAdiantamento').checked = state.descontarAdiantamento;
+      document.getElementById('chkIncluir111').checked = state.incluir111;
+    }
+
+    function saveAndRender() {
+      state.mes = document.getElementById('cfgMes').value;
+      state.cargo = document.getElementById('cfgCargo').value;
+      state.salario = parseFloat(document.getElementById('cfgSalario').value) || 0;
+      state.peric = parseFloat(document.getElementById('cfgPeric').value) || 0;
+      state.anuenio = parseFloat(document.getElementById('cfgAnuenio').value) || 0;
+      state.valorNoturno = parseFloat(document.getElementById('cfgValorNoturno').value) || 0;
+      state.qtdHeNot = parseFloat(document.getElementById('cfgQtdHeNot').value) || 0;
+      state.valorHeNot = parseFloat(document.getElementById('cfgValorHeNot').value) || 0;
+      state.valorFeriado = parseFloat(document.getElementById('cfgValorFeriado').value) || 0;
+      state.dsrPct = parseFloat(document.getElementById('cfgDsrPct').value) || 0;
+      state.anuDif = parseFloat(document.getElementById('cfgAnuDif').value) || 0;
+      state.ferJud = parseFloat(document.getElementById('cfgFerJud').value) || 0;
+      state.inss = parseFloat(document.getElementById('cfgInss').value) || 0;
+      state.irrf = parseFloat(document.getElementById('cfgIrrf').value) || 0;
+      state.adiantamento = parseFloat(document.getElementById('cfgAdiantamento').value) || 0;
+      state.saude = parseFloat(document.getElementById('cfgSaude').value) || 0;
+      state.odonto = parseFloat(document.getElementById('cfgOdonto').value) || 0;
+      state.descontarAdiantamento = document.getElementById('chkAdiantamento').checked;
+      state.incluir111 = document.getElementById('chkIncluir111').checked;
+
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      renderAll();
+    }
+
+    function sumByCode(code) {
+      const items = state.ocorrencias.filter(o => o.code === code);
+      return { qtd: items.length, min: items.reduce((s, o) => s + o.min, 0) };
+    }
+
+    function addOcorrenciaManual() {
+      const data = document.getElementById('pData').value;
+      if (!data) { alert('Informe uma data.'); return; }
+      const code = document.getElementById('pCodigo').value;
+      const cat = CODE_CATALOG.find(c => c.code === code);
+      const hhmm = (document.getElementById('pHora').value || '00:00').trim();
+      if (!/^\d{1,2}:\d{2}$/.test(hhmm)) { alert('Use o formato HH:MM.'); return; }
+
+      state.ocorrencias.push({ id: Date.now(), data, code, desc: cat ? cat.label : code, hhmm: hhmm.padStart(5, '0'), min: hhmmToMin(hhmm) });
+      state.ocorrencias.sort((a, b) => a.data.localeCompare(b.data));
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      document.getElementById('pHora').value = '';
+      renderAll();
+    }
+
+    function removeOcorrencia(id) {
+      state.ocorrencias = state.ocorrencias.filter(o => o.id !== id);
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      renderAll();
+    }
+
+    function renderCodesSummary() {
+      document.getElementById('gridCodigos').innerHTML = CODE_CATALOG.map(c => {
+        const s = sumByCode(c.code);
+        const val = c.code === 'DSR' ? `${s.qtd} dia(s)` : `${minToHHMM(s.min)} (${(s.min / 60).toFixed(2)}h) • ${s.qtd}x`;
+        return `<div class="code-box"><small>${c.label}</small><strong>${val}</strong></div>`;
+      }).join('');
+    }
+
+    function renderPonto() {
+      const filtro = document.getElementById('filtroPonto').value;
+      const lista = filtro === 'Todos' ? state.ocorrencias : state.ocorrencias.filter(o => o.code === filtro);
+      const totMin = lista.reduce((s, o) => s + o.min, 0);
+      document.getElementById('resumoHorasPonto').textContent = `${lista.length} registro(s) | ${minToHHMM(totMin)} (${(totMin / 60).toFixed(2)}h)`;
+
+      document.getElementById('tabelaPonto').innerHTML = lista.length === 0
+        ? '<tr><td colspan="6" style="color:var(--muted);">Nenhuma ocorrência registrada.</td></tr>'
+        : lista.map(o => {
+          const cat = CODE_CATALOG.find(c => c.code === o.code);
+          return `
+            <tr>
+              <td>${o.data.split('-').reverse().join('/')}</td>
+              <td><span class="badge ${cat ? cat.badge : 'badge-work'}">${o.code}</span></td>
+              <td>${o.desc}</td>
+              <td>${o.code === 'DSR' ? '-' : o.hhmm}</td>
+              <td>${o.code === 'DSR' ? '-' : (o.min / 60).toFixed(2)}</td>
+              <td class="no-print"><button class="btn btn-danger" onclick="removeOcorrencia(${o.id})">Excluir</button></td>
+            </tr>
+          `;
+        }).join('');
+    }
+
+    function renderCalculo() {
+      const s909 = sumByCode('909');
+      const s943 = sumByCode('943');
+      const s103 = sumByCode('103');
+      const s111 = sumByCode('111');
+
+      const hNoturno = (s909.min + s943.min) / 60;
+      const hFeriado = (s103.min + (state.incluir111 ? s111.min : 0)) / 60;
+
+      const v10001 = state.salario;
+      const v10025 = v10001 * (state.peric / 100);
+      const v10040 = v10001 * (state.anuenio / 100);
+      const v10091 = state.qtdHeNot * state.valorHeNot;
+      const v10092 = hNoturno * state.valorNoturno;
+      const v10097 = (v10092 + v10091) * (state.dsrPct / 100);
+      const v10642 = v10091 * (state.peric / 100);
+      const v10645 = v10642 * (state.dsrPct / 100);
+      const v10648 = hFeriado * state.valorFeriado;
+      const v17040 = state.anuDif;
+      const v30648 = state.ferJud;
+
+      const bruto = v10001 + v10025 + v10040 + v10091 + v10092 + v10097 + v10642 + v10645 + v10648 + v17040 + v30648;
+      const v50350 = state.descontarAdiantamento ? state.adiantamento : 0;
+      const descontos = state.inss + state.irrf + v50350 + state.saude + state.odonto;
+      const liquido = bruto - descontos;
+      const fgts = bruto * 0.08;
+
+      document.getElementById('kpiBruto').textContent = fmt(bruto);
+      document.getElementById('kpiDescontos').textContent = fmt(descontos);
+      document.getElementById('kpiLiquido').textContent = fmt(liquido);
+      document.getElementById('kpiFgts').textContent = fmt(fgts);
+
+      const rows = [
+        ['SALÁRIO', '10001', '30,00', v10001, 0],
+        ['AD.PERICULOS. ENERGIA ELÉTRICA', '10025', `${state.peric.toFixed(2)}%`, v10025, 0],
+        ['ANUENIO', '10040', `${state.anuenio.toFixed(2)}%`, v10040, 0],
+        ['HORAS EXTRAS NOTURN. 100%', '10091', `${state.qtdHeNot.toFixed(2)} h`, v10091, 0],
+        ['ADICIONAL NOTURNO 50%', '10092', `${hNoturno.toFixed(2)} h (909+943)`, v10092, 0],
+        ['REPOUSO REMUNERADO', '10097', `${state.dsrPct.toFixed(2)}%`, v10097, 0],
+        ['AD.PERIC. S/H.EXTRAS NOTURNAS', '10642', `${state.peric.toFixed(2)}% s/10091`, v10642, 0],
+        ['COMPLEM. DE REP.REMUNERADO', '10645', `${state.dsrPct.toFixed(2)}% s/10642`, v10645, 0],
+        ['ESCALA / FERIADO', '10648', `${hFeriado.toFixed(2)} h`, v10648, 0],
+        ['ANUENIO DIF CONCESSAO NO MES', '17040', '-', v17040, 0],
+        ['ESCALA / FERIADO - JUD.', '30648', '-', v30648, 0],
+        ['SEGURIDADE SOCIAL', '50300', 'INSS', 0, state.inss],
+        ['IMPOSTO DE RENDA/NORMAL', '50320', 'IRRF', 0, state.irrf],
+        ['ADIANT.SALARIAL/DESCONTO', '50350', state.descontarAdiantamento ? 'Ativo' : 'Ignorado', 0, v50350],
+        ['INTERMEDICA SMART APARTAMENTO', '50565', 'Fixo', 0, state.saude],
+        ['DENTALPAR', '50707', 'Fixo', 0, state.odonto]
+      ];
+
+      document.getElementById('tabelaResumo').innerHTML = rows.map(r => `
+        <tr>
+          <td>${r[0]}</td>
+          <td><strong>${r[1]}</strong></td>
+          <td>${r[2]}</td>
+          <td style="color:var(--green);">${r[3] ? fmt(r[3]) : '-'}</td>
+          <td style="color:var(--red);">${r[4] ? fmt(r[4]) : '-'}</td>
+        </tr>
+      `).join('');
+    }
+
+    function buildAppSharePayload() {
+      const link = getAppLink();
+      if (!link) {
+        alert('Este arquivo está aberto localmente no seu PC (file://).\n\nPublique o arquivo (ex.: Netlify ou GitHub Pages) e cole o link no campo "Link do App" antes de compartilhar.');
+        document.getElementById('cfgAppLink').focus();
+        return null;
+      }
+      return {
+        title: 'Simulador de Pagamento & Ponto',
+        text: `Acesse o Simulador de Pagamento & Ponto para calcular seu holerite usando seus próprios PDFs (100% privado, sem enviar dados):\n${link}`,
+        url: link
+      };
+    }
+
+    function limparSemPerguntar() {
+      state = { ...DEFAULT_STATE };
+      localStorage.removeItem(STORAGE_KEY);
+      populateInputs();
+      renderAll();
+      setStatus('🔒 Link do App compartilhado (sem valores) e dados apagados automaticamente deste navegador.');
+    }
+
+    function shareWhatsApp() {
+      const payload = buildAppSharePayload();
+      if (!payload) return;
+      window.open(`https://wa.me/?text=${encodeURIComponent(payload.text)}`, '_blank');
+      limparSemPerguntar();
+    }
+
+    function shareTelegram() {
+      const payload = buildAppSharePayload();
+      if (!payload) return;
+      window.open(`https://t.me/share/url?url=${encodeURIComponent(payload.url)}&text=${encodeURIComponent('Acesse o Simulador de Pagamento & Ponto (100% privado):')}`, '_blank');
+      limparSemPerguntar();
+    }
+
+    function shareEmail() {
+      const payload = buildAppSharePayload();
+      if (!payload) return;
+      window.location.href = `mailto:?subject=${encodeURIComponent(payload.title)}&body=${encodeURIComponent(payload.text)}`;
+      limparSemPerguntar();
+    }
+
+    async function copyAppLink() {
+      const payload = buildAppSharePayload();
+      if (!payload) return;
+      try {
+        await navigator.clipboard.writeText(payload.url);
+        limparSemPerguntar();
+      } catch {
+        prompt('Copie o link do App abaixo:', payload.url);
+        limparSemPerguntar();
+      }
+    }
+
+    async function shareNative() {
+      const payload = buildAppSharePayload();
+      if (!payload) return;
+      if (navigator.share) {
+        try {
+          await navigator.share({ title: payload.title, text: 'Acesse o Simulador de Pagamento & Ponto:', url: payload.url });
+          limparSemPerguntar();
+        } catch {
+          // Se cancelar o envio, os dados permanecem na tela
+        }
+      } else {
+        await copyAppLink();
+      }
+    }
+
+    function exportCSV() {
+      const linhas = [
+        ['Data', 'Codigo', 'Descricao', 'HH_MM', 'Decimal_h'],
+        ...state.ocorrencias.map(o => [o.data, o.code, `"${o.desc}"`, o.hhmm, (o.min / 60).toFixed(2)])
+      ];
+      const blob = new Blob([linhas.map(l => l.join(';')).join('\n')], { type: 'text/csv;charset=utf-8;' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'espelho_ponto_codigos.csv';
+      a.click();
+    }
+
+    function resetData() {
+      if (!confirm('Limpar todos os valores e registros salvos neste navegador?')) return;
+      state = { ...DEFAULT_STATE };
+      localStorage.removeItem(STORAGE_KEY);
+      populateInputs();
+      renderAll();
+      document.getElementById('statusImport').textContent = 'Dados limpos. Pronto para carregar novos PDFs.';
+      document.getElementById('statusImport').style.color = 'var(--muted)';
+    }
+
+    function renderAll() {
+      renderCalculo();
+      renderCodesSummary();
+      renderPonto();
+    }
+
+    initAppLink();
+    populateInputs();
+    renderAll();
+  </script>
+</body>
+</html>
